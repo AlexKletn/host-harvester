@@ -40,6 +40,31 @@ host-harvester prepare-firmware /run/host-harvester/socket touch.firmware /lib/f
 
 Импорт становится доступен после сохранения всех записей. Неудачный импорт можно повторить. После успешного импорта `collect` пропускает исходные разделы при следующих запусках. Остановите ранний сервис перед сменой корня. В обычной системе запустите `serve /var/lib/host-harvester /run/host-harvester/socket`. Новые каталог сокета и хранилище по умолчанию доступны владельцу. Потребителям, использующим пути, также нужны права на чтение файлов хранилища. Rust-клиенты могут использовать `SocketReader` и интерфейс `StorageReader`.
 
+## Логические разделы Android
+
+Укажите физический раздел с метаданными LP в `path`, а имя логического
+раздела и номер слота метаданных в `logical_partition`. Например, в слоте
+метаданных 1 на TB371FC доступен `vendor_a`.
+
+```toml
+[[sources]]
+path = "/dev/disk/by-partlabel/super"
+filesystem = "ext4"
+logical_partition = { name = "vendor_a", slot = 1 }
+
+[[sources.entries]]
+key = "touch.firmware"
+path = "firmware/novatek_ts_tm_fw_6.bin"
+kind = "file"
+```
+
+Для такого источника нужны `lpdump`, `dmsetup`, драйвер device-mapper в
+ядре и права на монтирование. Дополнительные физические устройства ищутся
+по GPT-меткам. Временное устройство создаётся и монтируется только для
+чтения. После сборки данных монтирование и устройство снимаются. Для
+раздела, помеченного как обновлённый через Virtual A/B snapshot, укажите
+уже собранное Android блочное устройство как обычный источник.
+
 ## Крейты workspace
 
 - [`hharvester-mount`](crates/hharvester-mount/)

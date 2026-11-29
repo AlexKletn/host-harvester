@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
-use hharvester_mount::{MountedDisk, open_file_beneath};
-use hharvester_profile::Profile;
+use hharvester_mount::{LogicalDisk, MountedDisk, open_file_beneath};
+use hharvester_profile::{Profile, Source};
 use hharvester_storage_files::{FileStore, Import};
 
 pub fn collect(profile_path: &Path, store: &FileStore, work_dir: &Path) -> io::Result<bool> {
@@ -11,20 +11,37 @@ pub fn collect(profile_path: &Path, store: &FileStore, work_dir: &Path) -> io::R
 
     let profile = Profile::load(profile_path)?;
     for source in profile.sources {
-        if let Some(filesystem) = &source.filesystem {
-            let mut disk = MountedDisk::mount_with_filesystem(work_dir, &source.path, filesystem)
-                .map_err(|error| at(&source.path, error))?;
-            let collected = collect_entries(&mut import, disk.mount_point(), &source.entries);
-            let unmounted = disk.unmount();
-            collected?;
-            unmounted.map_err(|error| at(&source.path, error))?;
-        } else {
-            collect_entries(&mut import, &source.path, &source.entries)?;
-        }
+        collect_source(&mut import, &source, work_dir).map_err(|error| at(&source.path, error))?;
     }
 
     import.commit()?;
     Ok(true)
+}
+
+fn collect_source(import: &mut Import, source: &Source, work_dir: &Path) -> io::Result<()> {
+    let Some(filesystem) = &source.filesystem else {
+        return collect_entries(import, &source.path, &source.entries);
+    };
+    if let Some(partition) = &source.logical_partition {
+        let mut logical = LogicalDisk::open(&source.path, &partition.name, partition.slot)?;
+        let collected = collect_disk(import, source, work_dir, logical.path(), filesystem);
+        let closed = logical.close();
+        return collected.and(closed);
+    }
+    collect_disk(import, source, work_dir, &source.path, filesystem)
+}
+
+fn collect_disk(
+    import: &mut Import,
+    source: &Source,
+    work_dir: &Path,
+    device: &Path,
+    filesystem: &str,
+) -> io::Result<()> {
+    let mut disk = MountedDisk::mount_with_filesystem(work_dir, device, filesystem)?;
+    let collected = collect_entries(import, disk.mount_point(), &source.entries);
+    let unmounted = disk.unmount();
+    collected.and(unmounted)
 }
 
 fn collect_entries(

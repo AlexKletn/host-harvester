@@ -12,6 +12,8 @@ use nix::{
     fcntl::{OFlag, OpenHow, ResolveFlag, openat2},
 };
 
+use super::command::run;
+
 static NEXT_MOUNT: AtomicU64 = AtomicU64::new(0);
 
 pub struct MountedDisk {
@@ -161,20 +163,6 @@ pub fn open_file_beneath(root: &Path, relative_path: &Path) -> io::Result<File> 
     }
 
     Ok(file)
-}
-
-fn run(command: &mut Command) -> io::Result<()> {
-    let output = command.output()?;
-    if output.status.success() {
-        return Ok(());
-    }
-
-    Err(io::Error::other(format!(
-        "{} failed ({}): {}",
-        command.get_program().to_string_lossy(),
-        output.status,
-        String::from_utf8_lossy(&output.stderr).trim(),
-    )))
 }
 
 #[cfg(test)]

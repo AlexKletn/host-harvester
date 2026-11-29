@@ -40,6 +40,31 @@ host-harvester prepare-firmware /run/host-harvester/socket touch.firmware /lib/f
 
 An import becomes visible only after every entry is saved. Failed imports can be retried on the next run. After a successful import, `collect` skips the source on later boots. Stop the early reader before switching root and start `serve /var/lib/host-harvester /run/host-harvester/socket` in the regular system. A newly created runtime directory and store are private to their owner. Consumers using the path API also need filesystem access to the store. Rust clients can use `SocketReader` and the `StorageReader` trait for paths, text, and file descriptors.
 
+## Android logical partitions
+
+Use the physical metadata partition as the source path. Set the logical
+partition name and metadata slot independently. For example, slot 1 may
+contain the active extents for `vendor_a`.
+
+```toml
+[[sources]]
+path = "/dev/disk/by-partlabel/super"
+filesystem = "ext4"
+logical_partition = { name = "vendor_a", slot = 1 }
+
+[[sources.entries]]
+key = "touch.firmware"
+path = "firmware/novatek_ts_tm_fw_6.bin"
+kind = "file"
+```
+
+The runtime needs `lpdump`, `dmsetup`, the kernel device-mapper driver and
+mount privileges. Backing devices other than the metadata device must be
+available by GPT partition label. The source is mapped and mounted read-only
+for collection and released afterwards. For a partition flagged updated
+by a Virtual A/B snapshot, use Android's already assembled block device as a
+regular filesystem source.
+
 ## Workspace crates
 
 - [`hharvester-mount`](crates/hharvester-mount/)
