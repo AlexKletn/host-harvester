@@ -75,3 +75,11 @@ regular filesystem source.
 - [`host-harvester`](crates/host-harvester/)
 
 On Linux, `hharvester-mount::MountedDisk` mounts a specified block device under an existing working directory. Use `read_file` with a relative path and call `unmount` to handle cleanup errors. Dropping the handle also attempts to unmount it. Mounting requires the corresponding permissions. `mount_with_filesystem` calls Linux directly. `mount` uses the system `mount` and `umount` commands for automatic filesystem detection.
+
+For a flat collection of regular files, set `kind = "file"` and
+`directory = true`. The collector publishes an ordered filename index
+and numbered descriptors in one import. Names may use ASCII letters,
+digits, dots, underscores and hyphens. The limit is 1024 files and 16 MiB
+per directory. Nested directories and symlinks are skipped.
+Use `host-harvester prepare-directory SOCKET KEY NEW_DIRECTORY` to materialize
+a private copy. Publish it only after the command succeeds.

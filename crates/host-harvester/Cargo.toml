@@ -10,7 +10,7 @@ hharvester-profile = { path = "../hharvester-profile" }
 hharvester-storage = { path = "../hharvester-storage" }
 hharvester-storage-files = { path = "../hharvester-storage-files" }
 hharvester-values = { path = "../hharvester-values" }
-nix = { workspace = true, features = ["socket", "uio"] }
+nix = { workspace = true, features = ["socket", "uio", "dir"] }
 
 [[test]]
 name = "early_boot"

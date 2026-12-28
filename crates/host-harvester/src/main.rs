@@ -1,3 +1,4 @@
+mod prepare_directory;
 use std::{
     env, fs,
     io::{self, Write},
@@ -52,6 +53,13 @@ fn run() -> io::Result<()> {
                 }
             }
         }
+        (Some("prepare-directory"), [socket, key, destination]) => {
+            prepare_directory::prepare(
+                &SocketReader::new(socket),
+                key.to_str().ok_or_else(usage)?,
+                Path::new(destination),
+            )?;
+        }
         (Some("prepare-firmware"), [socket, key, destination]) => {
             prepare_firmware(
                 &SocketReader::new(socket),
@@ -81,6 +89,6 @@ fn run() -> io::Result<()> {
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "expected collect PROFILE STORE WORK_DIR, serve STORE SOCKET, prepare-firmware SOCKET KEY PATH, get-text SOCKET KEY, or get-path SOCKET KEY",
+        "expected collect PROFILE STORE WORK_DIR, serve STORE SOCKET, prepare-firmware SOCKET KEY PATH, prepare-directory SOCKET KEY DIR, get-text SOCKET KEY, or get-path SOCKET KEY",
     )
 }

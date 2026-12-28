@@ -97,3 +97,34 @@ fn imports_atomically_and_reads_firmware_by_descriptor() -> io::Result<()> {
     assert!(SocketServer::bind(&socket).is_ok());
     Ok(())
 }
+
+#[test]
+fn directory_import_is_flat_sorted_and_rejects_escaping_paths() -> io::Result<()> {
+    let root = TestDirectory::new()?;
+    let input = root.0.join("input");
+    let profile = root.0.join("profile.toml");
+    let work = root.0.join("work");
+    let store = FileStore::open(&root.0.join("store"))?;
+    fs::create_dir_all(input.join("items/nested"))?;
+    fs::write(input.join("items/z"), b"last")?;
+    fs::write(input.join("items/a.json"), b"first")?;
+    std::os::unix::fs::symlink(&root.0, input.join("escape"))?;
+    std::os::unix::fs::symlink(&profile, input.join("items/link"))?;
+    let configure = |path: &str| {
+        fs::write(
+            &profile,
+            format!(
+                "[[sources]]\npath = {input:?}\n[[sources.entries]]\nkey = \"test\"\npath = \"{path}\"\nkind = \"file\"\ndirectory = true\n"
+            ),
+        )
+    };
+    configure("escape")?;
+    assert!(collect(&profile, &store, &work).is_err());
+    assert!(!store.is_ready());
+    configure("items")?;
+    assert!(collect(&profile, &store, &work)?);
+    assert_eq!(fs::read(store.file_path("test")?)?, b"a.json\nz");
+    assert_eq!(fs::read(store.file_path("test.0")?)?, b"first");
+    assert_eq!(fs::read(store.file_path("test.1")?)?, b"last");
+    Ok(())
+}

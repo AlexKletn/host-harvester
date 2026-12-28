@@ -4,6 +4,11 @@ use hharvester_mount::{LogicalDisk, MountedDisk, open_file_beneath};
 use hharvester_profile::{Profile, Source};
 use hharvester_storage_files::{FileStore, Import};
 
+#[path = "collect_block_image.rs"]
+mod collect_block_image;
+#[path = "collect_directory.rs"]
+mod collect_directory;
+
 pub fn collect(profile_path: &Path, store: &FileStore, work_dir: &Path) -> io::Result<bool> {
     let Some(mut import) = store.begin_import()? else {
         return Ok(false);
@@ -19,6 +24,9 @@ pub fn collect(profile_path: &Path, store: &FileStore, work_dir: &Path) -> io::R
 }
 
 fn collect_source(import: &mut Import, source: &Source, work_dir: &Path) -> io::Result<()> {
+    if let Some(image) = &source.block_image {
+        return collect_block_image::collect(import, &source.path, image);
+    }
     let Some(filesystem) = &source.filesystem else {
         return collect_entries(import, &source.path, &source.entries);
     };
@@ -50,6 +58,11 @@ fn collect_entries(
     entries: &[hharvester_profile::Entry],
 ) -> io::Result<()> {
     for entry in entries {
+        if entry.directory {
+            collect_directory::collect(import, root, entry)
+                .map_err(|error| at(&root.join(&entry.path), error))?;
+            continue;
+        }
         let file = open_file_beneath(root, &entry.path)
             .map_err(|error| at(&root.join(&entry.path), error))?;
         import

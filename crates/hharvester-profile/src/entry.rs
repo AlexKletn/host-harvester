@@ -9,4 +9,6 @@ pub struct Entry {
     pub key: String,
     pub path: PathBuf,
     pub kind: ValueKind,
+    #[serde(default)]
+    pub directory: bool,
 }
